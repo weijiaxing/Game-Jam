@@ -86,13 +86,16 @@ export class CollectGame extends BaseGame {
                 this.score += 15 + Math.round(f.alpha * 10) + this.combo * 2; // 连击附加分
                 this.audio.playCollect();
                 this.particles.emitSpark(f.x, f.y, 12, this.particles._hexToRgb(this.primaryColor));
+                if (this.combo > 1 && this.combo % 3 === 0) {
+                    this.addFloatingText(f.x, f.y, `${this.combo} COMBO!`, this.primaryColor, 16);
+                }
                 this.fragments.splice(i, 1);
                 continue;
             }
 
-            // 消失
             if (f.life <= 0) {
                 this.missed++;
+                if (this.combo > 0) this.triggerHitFlash(0.05); // 断连击惩罚小闪烁
                 this.combo = 0; // 连击中断
                 this.magnetRadius = this.baseMagnet; // 引力场重置
                 this.particles.emitSpark(f.x, f.y, 4, { r: 100, g: 100, b: 100 });

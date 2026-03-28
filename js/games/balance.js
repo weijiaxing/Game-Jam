@@ -91,6 +91,7 @@ export class BalanceGame extends BaseGame {
             if (Math.abs(relativeX) > halfWidth) {
                 this.orb.onPlatform = false;
                 this.orb.vy = 2;
+                this.triggerHitFlash(0.15); // 掉落瞬间闪白警告
                 this.audio.playHit();
             } else {
                 // 在平台上的Y坐标
@@ -116,6 +117,7 @@ export class BalanceGame extends BaseGame {
                         this.shakeScreen(0.5, 5);
                         this.resonanceTimer = 0;
                         this.particles.emitExplode(this.orb.x, this.orb.y, 30, { color: '#FFF', force: 4 });
+                        this.addFloatingText(this.orb.x, this.orb.y - 30, "RESONANCE", "#FFF", 30);
                     }
                 } else {
                     this.resonanceTimer = 0;

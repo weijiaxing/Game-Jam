@@ -96,6 +96,7 @@ export class DodgeGame extends BaseGame {
                     t.grazed = true;
                     this.audio.playHit(); // 可以做特定的擦弹音效，暂用Hit替代
                     this.particles.emitSpark(this.player.x, this.player.y, 5, '#FFFFFF');
+                    this.addFloatingText(t.x, t.y, "GRAZE!", "#FFF", 16);
                 }
             }
 
@@ -108,6 +109,7 @@ export class DodgeGame extends BaseGame {
                 // 被击中
                 this.audio.playHit();
                 this.shakeScreen(0.3, 10); // 加入屏幕震动
+                this.triggerHitFlash(0.1); // 受击闪白
                 this.particles.emitSpark(t.x, t.y, 15, this.particles._hexToRgb(this.secondaryColor));
                 this.score = Math.max(0, this.score - 15);
                 this.combo = 0;

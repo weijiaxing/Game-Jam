@@ -143,13 +143,15 @@ export class DestroyGame extends BaseGame {
                         this.hitStopTimer = 0.05; // 50ms 卡肉感
                         
                         if (!this.isPiercing) {
-                            // 普通冲撞会撞得头破血流大减速
+                            // 普通冲撞会撞得头破血流大减速，并且受闪白冲击
                             this.player.dashVY *= 0.4;
+                            this.triggerHitFlash(0.05);
                         } else {
                             // 贯穿！如入无人之境！
                             this.player.dashVY *= 0.95; 
                             this.score += 15;
                             this.particles.emitSpark(seg.x + seg.width / 2, seg.y, 25, '#FFF');
+                            this.addFloatingText(seg.x, seg.y, "PIERCE!", "#FFF", 20);
                         }
                     }
                 }

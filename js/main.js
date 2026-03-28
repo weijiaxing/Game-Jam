@@ -451,7 +451,63 @@ class GameApp {
         // 游戏渲染
         if (this.state === State.GAME && this.currentGame) {
             this.currentGame.render();
+
+            // ==== Juice: 渲染受击闪烁 (由刺眼白闪改为柔和的红色受损警报) ====
+            if (this.currentGame.hitFlashTimer > 0) {
+                // 透明度最高控制在 0.2 以下，绝对避免“亮瞎眼”和“像bug一样的白屏”
+                const alpha = this.currentGame.hitFlashTimer * 1.5; 
+                ctx.fillStyle = `rgba(255, 50, 50, ${alpha})`;
+                ctx.fillRect(0, 0, w, h);
+            }
+
+            // ==== Juice: 渲染浮动战斗文字 ====
+            for (const ft of this.currentGame.floatingTexts || []) {
+                ctx.save();
+                ctx.globalAlpha = Math.max(0, ft.life / ft.maxLife);
+                ctx.fillStyle = ft.color;
+                ctx.font = `bold ${ft.size}px "Noto Sans SC"`;
+                ctx.textAlign = 'center';
+                ctx.shadowBlur = 10;
+                ctx.shadowColor = ft.color;
+                ctx.fillText(ft.text, ft.x, ft.y);
+                ctx.restore();
+            }
+
+            // ==== Juice: AI 参数 HUD ====
+            this.renderAIHud(ctx, w, h);
         }
+    }
+
+    // ==== Juice: 极简科幻 AI 控制面板 ====
+    renderAIHud(ctx, w, h) {
+        if (!this.currentConfig) return;
+        const p = this.currentConfig.physics || {};
+        const r = this.currentConfig.rules || {};
+        
+        ctx.save();
+        ctx.fillStyle = 'rgba(0, 255, 213, 0.7)'; // 赛博青
+        ctx.font = '10px monospace';
+        ctx.textAlign = 'right';
+        
+        const lines = [
+            `SYS.OVERRIDE :: ACTIVE`,
+            `SYS.GRAVITY  :: ${(p.gravity || 1.0).toFixed(2)}G`,
+            `SYS.FRICTION :: ${(p.friction || 1.0).toFixed(2)}`,
+            `SYS.THREAT   :: ${(r.threat_behavior || 'NORMAL').toUpperCase()}`
+        ];
+        
+        lines.forEach((line, i) => {
+            ctx.fillText(line, w - 20, 30 + i * 16);
+        });
+        
+        // 偶尔加点赛博乱码/噪点扫描线视觉以强调 AI 介入
+        if (Math.random() < 0.08) {
+            ctx.fillStyle = 'rgba(255, 0, 85, 0.6)';
+            const rx = w - 120 + Math.random() * 100;
+            const ry = 15 + Math.random() * 50;
+            ctx.fillRect(rx, ry, Math.random() * 30, 1 + Math.random() * 2);
+        }
+        ctx.restore();
     }
 }
 

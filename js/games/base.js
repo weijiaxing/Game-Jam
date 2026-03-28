@@ -45,6 +45,10 @@ export class BaseGame {
         // ==== Juice: 屏幕震动 ====
         this.shakeTime = 0;
         this.shakeForce = 0;
+
+        // ==== Juice: 浮动文字与受击闪白 ====
+        this.floatingTexts = [];
+        this.hitFlashTimer = 0;
     }
 
     start() {
@@ -64,14 +68,31 @@ export class BaseGame {
     update(dt) {
         if (!this.running || this.finished) return;
 
-        this.timer -= dt;
+        // Cinematic Slow-mo transition at the end (<= 2 seconds)
+        let timeScale = 1.0;
+        if (this.timer <= 2.0 && this.timer > 0) {
+            timeScale = Math.max(0.1, this.timer / 2.0); // 时间线性减速到 0.1 倍
+        }
+        const effectiveDt = dt * timeScale;
+
+        this.timer -= effectiveDt;
         if (this.timer <= 0) {
             this.timer = 0;
             this.finished = true;
             this.running = false;
         }
 
-        this.updateGame(dt);
+        // 白闪和浮动文字不受时间膨胀极其严重的影响，但跟随 dt 衰减
+        if (this.hitFlashTimer > 0) this.hitFlashTimer -= dt;
+
+        for (let i = this.floatingTexts.length - 1; i >= 0; i--) {
+            const ft = this.floatingTexts[i];
+            ft.life -= dt;
+            ft.y += ft.vy * dt;
+            if (ft.life <= 0) this.floatingTexts.splice(i, 1);
+        }
+
+        this.updateGame(effectiveDt);
     }
 
     updateGame(dt) {
@@ -180,5 +201,19 @@ export class BaseGame {
         if (shakeOffset) {
             this.ctx.translate(-shakeOffset.dx, -shakeOffset.dy);
         }
+    }
+
+    // ==== Juice: Effect helpers ====
+    addFloatingText(x, y, text, color = '#FFF', size = 20) {
+        this.floatingTexts.push({
+            x, y, text, color, size,
+            life: 0.8,
+            maxLife: 0.8,
+            vy: -40 // 向上飘动
+        });
+    }
+
+    triggerHitFlash(duration = 0.1) {
+        this.hitFlashTimer = duration;
     }
 }

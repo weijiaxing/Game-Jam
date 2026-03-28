@@ -94,6 +94,7 @@ export class ProtectGame extends BaseGame {
                         this.score += 50;
                         this.audio.playHit(); // 最好用重击音效
                         this.particles.emitSpark(p.x, p.y, 30, '#FFFFFF');
+                        this.addFloatingText(this.center.x, this.center.y - 50, "PARRY!", "#FFF", 26);
                         
                         // 链式摧毁：摧毁与其处于同扇形角度的其他所有子弹
                         for (let j = this.projectiles.length - 1; j >= 0; j--) {
@@ -127,6 +128,8 @@ export class ProtectGame extends BaseGame {
             // 击中中心
             if (dToCenter < this.center.radius + 5) {
                 this.audio.playHit();
+                this.triggerHitFlash(0.15); // Core hit flash
+                this.shakeScreen(0.2, 8);
                 this.particles.emitSpark(p.x, p.y, 8, this.particles._hexToRgb(this.secondaryColor));
                 this.center.health -= 8 + this.difficulty;
                 this.score = Math.max(0, this.score - 5);
