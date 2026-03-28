@@ -25,6 +25,8 @@ export class DestroyGame extends BaseGame {
 
         this.walls = [];
         this.debris = [];
+        this.hazards = []; // ==== Phase 5: Sawblades ====
+        this.bullets = []; // ==== Phase 6: Demon Eye Bullets ====
         this.wallsDestroyed = 0;
         this.combo = 0;
         this.maxCombo = 0;
@@ -39,6 +41,7 @@ export class DestroyGame extends BaseGame {
         const spacing = 100 + (5 - this.difficulty) * 15;
         for (let y = this.height * 0.1; y >= -this.height * 2; y -= spacing) {
             this.createWall(y);
+            this.createHazards(y - spacing / 2);
         }
     }
 
@@ -58,12 +61,16 @@ export class DestroyGame extends BaseGame {
     }
 
     createWallSegments(y, thickness) {
-        // 墙壁由多段组成
         const segments = [];
         const segCount = 5 + Math.floor(Math.random() * 4);
         const segWidth = this.width / segCount;
 
         for (let i = 0; i < segCount; i++) {
+            // ==== Phase 5: Explosive Nodes ====
+            const isExplosive = Math.random() < 0.15; // 15% 几率为引爆节点
+            // ==== Phase 6: Demon Eye ====
+            const isEye = this.difficulty >= 4 && !isExplosive && Math.random() < 0.15;
+            
             segments.push({
                 x: i * segWidth,
                 width: segWidth,
@@ -71,9 +78,25 @@ export class DestroyGame extends BaseGame {
                 height: thickness,
                 alive: true,
                 offsetY: 0,
+                isExplosive,
+                isEye,
+                eyeTimer: isEye ? 2.0 : 0
             });
         }
         return segments;
+    }
+
+    createHazards(y) {
+        // ==== Phase 5: Moving Sawblades ====
+        if (this.difficulty >= 3 && Math.random() < 0.4) {
+            this.hazards.push({
+                x: Math.random() * this.width,
+                y: y,
+                radius: 14,
+                vx: (Math.random() > 0.5 ? 1 : -1) * (150 + this.difficulty * 20),
+                rotation: 0
+            });
+        }
     }
 
     handleMouseDown() {
@@ -132,26 +155,67 @@ export class DestroyGame extends BaseGame {
                         // 击中墙段
                         seg.alive = false;
                         this.createDebris(seg);
-                        this.particles.emitExplode(
-                            seg.x + seg.width / 2, seg.y + seg.height / 2,
-                            15, { color: this.particles._hexToRgb(this.primaryColor), force: 3 }
-                        );
-                        this.audio.playHit();
                         
-                        // ==== Juice: Hit-Stop & Pierce ====
-                        this.shakeScreen(0.25, 12);
+                        this.audio.playHit();
                         this.hitStopTimer = 0.05; // 50ms 卡肉感
                         
-                        if (!this.isPiercing) {
-                            // 普通冲撞会撞得头破血流大减速，并且受闪白冲击
-                            this.player.dashVY *= 0.4;
-                            this.triggerHitFlash(0.05);
+                        // ==== Phase 5: 爆炸核心被击中 ====
+                        if (seg.isExplosive) {
+                            this.audio.playExplode();
+                            this.shakeScreen(0.5, 20);
+                            this.addFloatingText(seg.x, seg.y, "BOOM!", "#FF3333", 24);
+                            this.particles.emitExplode(seg.x + seg.width/2, seg.y, 40, { color: '#FF3333', force: 8 });
+                            
+                            // 破坏左右两侧墙段
+                            const idx = wall.segments.indexOf(seg);
+                            if (idx > 0 && wall.segments[idx-1].alive) {
+                                wall.segments[idx-1].alive = false;
+                                this.createDebris(wall.segments[idx-1]);
+                            }
+                            if (idx < wall.segments.length-1 && wall.segments[idx+1].alive) {
+                                wall.segments[idx+1].alive = false;
+                                this.createDebris(wall.segments[idx+1]);
+                            }
+                            
+                            // 极强推进力
+                            if (this.player.dashVY > -(15 * this.speed)) {
+                                this.player.dashVY -= 6 * this.speed;
+                            }
+                            this.score += 50;
                         } else {
-                            // 贯穿！如入无人之境！
-                            this.player.dashVY *= 0.95; 
-                            this.score += 15;
-                            this.particles.emitSpark(seg.x + seg.width / 2, seg.y, 25, '#FFF');
-                            this.addFloatingText(seg.x, seg.y, "PIERCE!", "#FFF", 20);
+                            this.particles.emitExplode(
+                                seg.x + seg.width / 2, seg.y + seg.height / 2,
+                                15, { color: this.particles._hexToRgb(this.primaryColor), force: 3 }
+                            );
+                            this.shakeScreen(0.25, 12);
+                            
+                            // ==== Phase 6: Demon Eye Deflect ====
+                            if (seg.isEye && this.isPiercing) {
+                                this.audio.playReveal();
+                                this.shakeScreen(0.6, 25);
+                                this.particles.emitExplode(seg.x + seg.width/2, seg.y, 60, { color: '#00E676', force: 10 });
+                                this.addFloatingText(seg.x, seg.y - 30, "DEFLECT!", "#00E676", 36);
+                                this.score += 200;
+                                
+                                // 反射全屏跟踪弹
+                                for (let b of this.bullets) {
+                                    if (!b.isDeflected) {
+                                        b.isDeflected = true;
+                                        b.vx *= -1.5;
+                                        b.vy = -Math.abs(b.vy * 1.5) - 400; // 强势射回上方
+                                    }
+                                }
+                            }
+                            
+                            if (!this.isPiercing) {
+                                this.player.dashVY *= 0.4; // 减速惩罚
+                                this.triggerHitFlash(0.05);
+                            } else {
+                                this.player.dashVY *= 0.95; 
+                                this.score += 15;
+                                this.particles.emitSpark(seg.x + seg.width / 2, seg.y, 25, '#FFF');
+                                this.addFloatingText(seg.x, seg.y, "PIERCE!", "#FFF", 20);
+                            }
                         }
                     }
                 }
@@ -184,6 +248,23 @@ export class DestroyGame extends BaseGame {
             wall.y += this.scrollSpeed;
             for (const seg of wall.segments) {
                 seg.y += this.scrollSpeed;
+                
+                // ==== Phase 6: 恶魔之眼开火逻辑 ====
+                if (seg.isEye && seg.alive && seg.y > 0) {
+                    seg.eyeTimer -= dt;
+                    if (seg.eyeTimer <= 0) {
+                        const angle = Math.atan2(this.player.y - seg.y, this.player.x - (seg.x + seg.width/2));
+                        this.bullets.push({
+                            x: seg.x + seg.width/2,
+                            y: seg.y + seg.height,
+                            vx: Math.cos(angle) * 350,
+                            vy: Math.sin(angle) * 350,
+                            isDeflected: false,
+                            radius: 6
+                        });
+                        seg.eyeTimer = 0.8;
+                    }
+                }
             }
         }
 
@@ -206,7 +287,43 @@ export class DestroyGame extends BaseGame {
             if (topWall.y > -this.height * 0.5) {
                 const spacing = 100 + (5 - this.difficulty) * 15;
                 this.createWall(topWall.y - spacing);
+                this.createHazards(topWall.y - spacing * 1.5);
             }
+        }
+
+        // ==== Phase 5: 巡逻电锯更新 ====
+        for(let i = this.hazards.length - 1; i >= 0; i--) {
+            const h = this.hazards[i];
+            h.x += h.vx * dt;
+            h.y += this.scrollSpeed;
+            h.rotation += 15 * dt * (h.vx > 0 ? 1 : -1);
+            
+            if (h.x - h.radius < 0 || h.x + h.radius > this.width) {
+                h.vx *= -1;
+            }
+
+            if (this.player.dashing && this.dist(this.player.x, this.player.y, h.x, h.y) < this.player.radius + h.radius) {
+                if (this.isPiercing) {
+                    // 绞碎电锯
+                    this.score += 30;
+                    this.addFloatingText(h.x, h.y, "CRUSH!", "#FFF", 20);
+                    this.particles.emitExplode(h.x, h.y, 20, { color: '#FF3333', force: 5 });
+                    this.hazards.splice(i, 1);
+                    continue;
+                } else {
+                    // 弹回惩罚
+                    this.player.dashVY = Math.abs(this.player.dashVY) * 0.5 + 2 * this.speed;
+                    this.player.dashing = false;
+                    this.player.charge = 0;
+                    this.audio.playHit();
+                    this.shakeScreen(0.4, 15);
+                    this.triggerHitFlash(0.2);
+                    this.combo = 0;
+                    this.score = Math.max(0, this.score - 30);
+                }
+            }
+
+            if (h.y > this.height + 50) this.hazards.splice(i, 1);
         }
 
         // 更新碎片
@@ -218,6 +335,62 @@ export class DestroyGame extends BaseGame {
             d.rotation += d.rotSpeed;
             d.alpha -= 0.015;
             if (d.alpha <= 0) this.debris.splice(i, 1);
+        }
+
+        // ==== Phase 6: 更新子弹 ====
+        for (let i = this.bullets.length - 1; i >= 0; i--) {
+            const b = this.bullets[i];
+            b.x += b.vx * dt;
+            b.y += Math.max(-500, b.vy * dt);
+
+            if (!b.isDeflected) {
+                // 击中玩家
+                if (this.dist(this.player.x, this.player.y, b.x, b.y) < this.player.radius + b.radius) {
+                    this.score = Math.max(0, this.score - 20);
+                    this.audio.playHit();
+                    this.triggerHitFlash(0.2);
+                    this.shakeScreen(0.3, 10);
+                    if (!this.isPiercing && this.player.dashing) this.player.dashVY *= 0.5;
+                    this.bullets.splice(i, 1);
+                    continue;
+                }
+            } else {
+                // 返弹击中墙壁
+                let hitWall = false;
+                for (const wall of this.walls) {
+                    if (wall.broken) continue;
+                    for (const seg of wall.segments) {
+                        if (!seg.alive) continue;
+                        if (b.y - b.radius < seg.y + seg.height &&
+                            b.y + b.radius > seg.y &&
+                            b.x + b.radius > seg.x &&
+                            b.x - b.radius < seg.x + seg.width) {
+                                
+                            seg.alive = false;
+                            this.createDebris(seg);
+                            this.particles.emitExplode(b.x, b.y, 20, {color: '#FFF'});
+                            this.score += 20;
+                            hitWall = true;
+                            // 如果是炸弹核心被偏转子弹打中，也引爆！
+                            if (seg.isExplosive) {
+                                this.audio.playExplode();
+                                this.shakeScreen(0.5, 20);
+                                this.addFloatingText(seg.x, seg.y, "BOOM!", "#FF3333", 24);
+                                this.particles.emitExplode(seg.x + seg.width/2, seg.y, 40, { color: '#FF3333', force: 8 });
+                            }
+                            break;
+                        }
+                    }
+                    if (hitWall) break;
+                }
+                if (hitWall) {
+                    this.bullets.splice(i, 1);
+                    continue;
+                }
+            }
+            if (b.y > this.height + 50 || b.y < -50 || b.x < -50 || b.x > this.width + 50) {
+                this.bullets.splice(i, 1);
+            }
         }
 
         // 基础存续加分
@@ -255,12 +428,49 @@ export class DestroyGame extends BaseGame {
             for (const seg of wall.segments) {
                 if (!seg.alive) continue;
                 ctx.save();
-                ctx.fillStyle = this.hexToRgba(this.secondaryColor, 0.7);
-                ctx.shadowBlur = 5;
-                ctx.shadowColor = this.secondaryColor;
+                ctx.fillStyle = seg.isExplosive ? this.hexToRgba('#FF3333', 0.8) : this.hexToRgba(this.secondaryColor, 0.7);
+                ctx.shadowBlur = seg.isExplosive ? 15 : 5;
+                ctx.shadowColor = seg.isExplosive ? '#FF3333' : this.secondaryColor;
                 ctx.fillRect(seg.x, seg.y, seg.width - 2, seg.height);
+                
+                // ==== Phase 6: Demon Eye 发光核心 ====
+                if (seg.isEye) {
+                    ctx.fillStyle = '#1A0000';
+                    ctx.fillRect(seg.x + seg.width/2 - 8, seg.y + seg.height/2 - 4, 16, 8);
+                    const pupil = seg.eyeTimer < 0.2 ? '#FFF' : '#FF3333';
+                    ctx.fillStyle = pupil;
+                    ctx.shadowBlur = 10;
+                    ctx.shadowColor = pupil;
+                    ctx.fillRect(seg.x + seg.width/2 - 3, seg.y + seg.height/2 - 3, 6, 6);
+                }
+                
                 ctx.restore();
             }
+        }
+
+        // ==== Phase 5: 绘制电锯 ====
+        for (const h of this.hazards) {
+            ctx.save();
+            ctx.translate(h.x, h.y);
+            ctx.rotate(h.rotation);
+            ctx.shadowBlur = 10;
+            ctx.shadowColor = '#FF3333';
+            ctx.fillStyle = '#FF3333';
+            
+            ctx.beginPath();
+            for(let i=0; i<8; i++) {
+                const angle = (i * Math.PI) / 4;
+                ctx.lineTo(Math.cos(angle) * h.radius, Math.sin(angle) * h.radius);
+                ctx.lineTo(Math.cos(angle + 0.3) * (h.radius * 0.5), Math.sin(angle + 0.3) * (h.radius * 0.5));
+            }
+            ctx.closePath();
+            ctx.fill();
+            
+            ctx.fillStyle = '#FFF';
+            ctx.beginPath();
+            ctx.arc(0, 0, 4, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
         }
 
         // 绘制碎片
@@ -271,6 +481,18 @@ export class DestroyGame extends BaseGame {
             ctx.rotate(d.rotation);
             ctx.fillStyle = this.secondaryColor;
             ctx.fillRect(-d.width / 2, -d.height / 2, d.width, d.height);
+            ctx.restore();
+        }
+
+        // ==== Phase 6: 绘制子弹 ====
+        for (const b of this.bullets) {
+            ctx.save();
+            ctx.beginPath();
+            ctx.arc(b.x, b.y, b.radius, 0, Math.PI * 2);
+            ctx.fillStyle = b.isDeflected ? '#FFF' : '#FF3333';
+            ctx.shadowBlur = 10;
+            ctx.shadowColor = b.isDeflected ? '#FFF' : '#FF3333';
+            ctx.fill();
             ctx.restore();
         }
 
