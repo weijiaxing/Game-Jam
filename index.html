@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>一念之间 | AI Game Jam 2026</title>
+    <meta name="description" content="只做一件事：输入你的一个念头，AI为你创造独一无二的游戏世界">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;700;900&family=Noto+Sans+SC:wght@300;400;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <canvas id="gameCanvas"></canvas>
+
+    <div id="overlay">
+        <!-- 开场画面 -->
+        <div id="intro-screen" class="screen active">
+            <h1 class="title">一念之间</h1>
+            <p class="subtitle">只 做 一 件 事</p>
+            <p class="start-hint">点击任意处开始</p>
+        </div>
+
+        <!-- 输入画面 -->
+        <div id="input-screen" class="screen">
+            <p class="prompt-text" data-delay="0">在一切开始之前</p>
+            <p class="prompt-text" data-delay="1">你只有一个念头</p>
+            <div class="input-container" data-delay="2">
+                <input type="text" id="thought-input" placeholder="输入你的念头..." maxlength="20" autocomplete="off" spellcheck="false">
+                <div class="input-border"></div>
+            </div>
+            <p class="hint-text" data-delay="3">按 Enter 确认</p>
+            <div id="settings-btn" class="settings-icon" data-delay="4">⚙️ 设置 API Key</div>
+        </div>
+
+        <!-- 加载画面 -->
+        <div id="loading-screen" class="screen">
+            <p class="loading-text">念头正在具现化</p>
+            <div class="loading-dots"><span>.</span><span>.</span><span>.</span></div>
+        </div>
+
+        <!-- 游戏开场白 -->
+        <div id="game-intro-screen" class="screen">
+            <p class="game-opening-text" id="game-opening"></p>
+        </div>
+
+        <!-- 游戏 HUD -->
+        <div id="game-hud" class="screen">
+            <div class="hud-top">
+                <div class="hud-item hud-left">
+                    <span class="hud-label">时间</span>
+                    <span class="hud-value" id="hud-timer">60</span>
+                </div>
+                <div class="hud-item hud-center">
+                    <span class="hud-thought" id="hud-thought"></span>
+                </div>
+                <div class="hud-item hud-right">
+                    <span class="hud-label">得分</span>
+                    <span class="hud-value" id="hud-score">0</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- 结算画面 -->
+        <div id="ending-screen" class="screen">
+            <div class="ending-content">
+                <p class="ending-label">你的念头</p>
+                <p class="ending-thought" id="ending-thought"></p>
+                <div class="ending-score-container">
+                    <span class="ending-score-label">得分</span>
+                    <span class="ending-score" id="ending-score">0</span>
+                </div>
+                <p class="ending-reflection" id="ending-reflection"></p>
+                <button class="restart-btn" id="restart-btn">再来一念</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- API Key 弹窗 -->
+    <div id="api-modal" class="modal">
+        <div class="modal-content">
+            <h2>设置 DeepSeek API Key</h2>
+            <p>需要 API Key 来让 AI 解析你的念头</p>
+            <input type="password" id="api-key-input" placeholder="sk-..." autocomplete="off">
+            <div class="modal-buttons">
+                <button id="api-key-save">确认并启用 AI</button>
+                <button id="api-key-skip" class="btn-text">跳过 (使用离线内置配置)</button>
+            </div>
+            <p class="modal-hint">密钥仅存储在浏览器本地，不会上传</p>
+        </div>
+    </div>
+
+    <script type="module" src="js/main.js"></script>
+</body>
+</html>
