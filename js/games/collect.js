@@ -21,6 +21,12 @@ export class CollectGame extends BaseGame {
         this.missed = 0;
         this.totalSpawned = 0;
         this.elapsedTime = 0;
+
+        // ==== Juice: Magnet & Combo ====
+        this.combo = 0;
+        this.maxCombo = 0;
+        this.baseMagnet = 80;
+        this.magnetRadius = this.baseMagnet;
     }
 
     updateGame(dt) {
@@ -62,9 +68,10 @@ export class CollectGame extends BaseGame {
             const d = this.dist(this.player.x, this.player.y, f.x, f.y);
             const collectRadius = this.player.radius + f.radius + 5;
 
-            // 接近时吸引效果
-            if (d < 80) {
-                const pull = (1 - d / 80) * 0.05;
+            // 接近时吸引效果 (Juice: 磁吸随Combo增强)
+            if (d < this.magnetRadius) {
+                const pullForce = 0.05 + this.combo * 0.005; // 连击越高吸力越强
+                const pull = (1 - d / this.magnetRadius) * pullForce;
                 f.x += (this.player.x - f.x) * pull;
                 f.y += (this.player.y - f.y) * pull;
             }
@@ -72,7 +79,11 @@ export class CollectGame extends BaseGame {
             if (d < collectRadius) {
                 // 收集成功
                 this.collected++;
-                this.score += 15 + Math.round(f.alpha * 10); // 越早收集分数越高
+                this.combo++;
+                this.maxCombo = Math.max(this.maxCombo, this.combo);
+                this.magnetRadius = Math.min(350, this.baseMagnet + this.combo * 25); // 引力圈扩大
+
+                this.score += 15 + Math.round(f.alpha * 10) + this.combo * 2; // 连击附加分
                 this.audio.playCollect();
                 this.particles.emitSpark(f.x, f.y, 12, this.particles._hexToRgb(this.primaryColor));
                 this.fragments.splice(i, 1);
@@ -82,6 +93,8 @@ export class CollectGame extends BaseGame {
             // 消失
             if (f.life <= 0) {
                 this.missed++;
+                this.combo = 0; // 连击中断
+                this.magnetRadius = this.baseMagnet; // 引力场重置
                 this.particles.emitSpark(f.x, f.y, 4, { r: 100, g: 100, b: 100 });
                 this.fragments.splice(i, 1);
             }
@@ -128,13 +141,17 @@ export class CollectGame extends BaseGame {
         // 绘制玩家
         this.drawGlowCircle(this.player.x, this.player.y, this.player.radius, this.primaryColor, 20);
 
-        // 收集范围指示（淡圆环）
+        // 收集范围指示（动态磁吸圈）
         ctx.save();
-        ctx.globalAlpha = 0.1;
+        ctx.globalAlpha = 0.15 + (this.combo * 0.01); // 连击越高越亮
         ctx.strokeStyle = this.primaryColor;
-        ctx.lineWidth = 1;
+        ctx.lineWidth = 1 + this.combo * 0.1;
+        ctx.setLineDash([5, 10]);
+        // 如果有连击，让线段转动起来
+        if (this.combo > 0) ctx.lineDashOffset = -this.elapsedTime * 50; 
+        
         ctx.beginPath();
-        ctx.arc(this.player.x, this.player.y, 80, 0, Math.PI * 2);
+        ctx.arc(this.player.x, this.player.y, this.magnetRadius, 0, Math.PI * 2);
         ctx.stroke();
         ctx.restore();
 
@@ -177,11 +194,18 @@ export class CollectGame extends BaseGame {
 
         // 收集计数
         ctx.save();
-        ctx.globalAlpha = 0.5;
+        ctx.globalAlpha = 0.7;
         ctx.fillStyle = this.primaryColor;
-        ctx.font = '14px "Noto Sans SC"';
+        ctx.font = '16px "Noto Sans SC"';
         ctx.textAlign = 'center';
-        ctx.fillText(`${this.collected} 片记忆`, this.width / 2, this.height * 0.1);
+        ctx.shadowBlur = 10;
+        ctx.shadowColor = this.primaryColor;
+        ctx.fillText(`已寻回 ${this.collected} 个碎片`, this.width / 2, this.height * 0.1);
+        
+        if (this.combo > 1) {
+            ctx.font = 'bold 22px "Noto Sans SC"';
+            ctx.fillText(`${this.combo} 连引力!`, this.width / 2, this.height * 0.1 + 30);
+        }
         ctx.restore();
     }
 }

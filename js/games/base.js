@@ -41,6 +41,10 @@ export class BaseGame {
             threat_behavior: 'random',
             spawn_rate: 1.0
         }, config.rules || {});
+
+        // ==== Juice: 屏幕震动 ====
+        this.shakeTime = 0;
+        this.shakeForce = 0;
     }
 
     start() {
@@ -142,9 +146,39 @@ export class BaseGame {
 
     // 辅助方法：hex颜色转rgba
     hexToRgba(hex, alpha = 1) {
-        const r = parseInt(hex.slice(1, 3), 16);
-        const g = parseInt(hex.slice(3, 5), 16);
-        const b = parseInt(hex.slice(5, 7), 16);
+        let r = 0, g = 0, b = 0;
+        if (hex.length === 4) {
+            r = parseInt(hex[1] + hex[1], 16);
+            g = parseInt(hex[2] + hex[2], 16);
+            b = parseInt(hex[3] + hex[3], 16);
+        } else if (hex.length === 7) {
+            r = parseInt(hex.substring(1, 3), 16);
+            g = parseInt(hex.substring(3, 5), 16);
+            b = parseInt(hex.substring(5, 7), 16);
+        }
         return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+    }
+
+    // ==== Juice: Screenshake helpers ====
+    shakeScreen(duration, force) {
+        this.shakeTime = duration;
+        this.shakeForce = force;
+    }
+
+    applyShake() {
+        if (this.shakeTime > 0) {
+            const dx = (Math.random() - 0.5) * this.shakeForce;
+            const dy = (Math.random() - 0.5) * this.shakeForce;
+            this.ctx.translate(dx, dy);
+            this.shakeTime -= 0.016; // 约定俗成按 60fps 衰减
+            return { dx, dy };
+        }
+        return null;
+    }
+
+    restoreShake(shakeOffset) {
+        if (shakeOffset) {
+            this.ctx.translate(-shakeOffset.dx, -shakeOffset.dy);
+        }
     }
 }

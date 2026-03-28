@@ -27,6 +27,12 @@ export class ProtectGame extends BaseGame {
         this.spawnInterval = (1.2 / this.speed) / Math.max(0.1, this.rules.spawn_rate);
         this.blockedCount = 0;
         this.elapsedTime = 0;
+
+        // ==== Juice: Parry ====
+        this.lastShieldAngle = 0;
+        this.shieldAngularSpeed = 0;
+        this.parryEffectTimer = 0;
+        this.parryAngle = 0;
     }
 
     updateGame(dt) {
@@ -34,10 +40,23 @@ export class ProtectGame extends BaseGame {
         this.center.pulsePhase += dt * 3;
 
         // 护盾角度跟踪鼠标
-        this.shield.angle = Math.atan2(
+        const newAngle = Math.atan2(
             this.mouseY - this.center.y,
             this.mouseX - this.center.x
         );
+        
+        let deltaAngle = newAngle - this.lastShieldAngle;
+        // 处理角度突变 (从 -PI 跨越 PI)
+        while (deltaAngle > Math.PI) deltaAngle -= Math.PI * 2;
+        while (deltaAngle < -Math.PI) deltaAngle += Math.PI * 2;
+        
+        this.shieldAngularSpeed = Math.abs(deltaAngle) / dt;
+        this.lastShieldAngle = newAngle;
+        this.shield.angle = newAngle;
+
+        if (this.parryEffectTimer > 0) {
+            this.parryEffectTimer -= dt;
+        }
 
         // 生成投射物
         this.spawnTimer -= dt;
@@ -65,10 +84,41 @@ export class ProtectGame extends BaseGame {
 
                 if (Math.abs(angleDiff) < this.shield.arcSpan / 2) {
                     // 被护盾挡住了
-                    this.audio.playClick();
-                    this.particles.emitSpark(p.x, p.y, 10);
+                    
+                    if (this.shieldAngularSpeed > 15) {
+                        // 触发完美弹反 (Parry)
+                        this.shakeScreen(0.4, 15);
+                        this.parryEffectTimer = 0.3; // 维持0.3s特效
+                        this.parryAngle = projAngle;
+                        // 弹反分翻番
+                        this.score += 50;
+                        this.audio.playHit(); // 最好用重击音效
+                        this.particles.emitSpark(p.x, p.y, 30, '#FFFFFF');
+                        
+                        // 链式摧毁：摧毁与其处于同扇形角度的其他所有子弹
+                        for (let j = this.projectiles.length - 1; j >= 0; j--) {
+                            if (j === i) continue;
+                            const op = this.projectiles[j];
+                            const opAngle = Math.atan2(op.y - this.center.y, op.x - this.center.x);
+                            let da = opAngle - projAngle;
+                            while (da > Math.PI) da -= Math.PI * 2;
+                            while (da < -Math.PI) da += Math.PI * 2;
+                            // 半径内和角度内一并摧毁
+                            if (Math.abs(da) < this.shield.arcSpan) {
+                                this.particles.emitSpark(op.x, op.y, 10, this.particles._hexToRgb(this.secondaryColor));
+                                this.projectiles.splice(j, 1);
+                                this.score += 15;
+                                if (j < i) i--; // 调整索引
+                            }
+                        }
+                    } else {
+                        // 普通格挡
+                        this.audio.playClick();
+                        this.particles.emitSpark(p.x, p.y, 10);
+                        this.score += 10;
+                    }
+                    
                     this.blockedCount++;
-                    this.score += 10;
                     this.projectiles.splice(i, 1);
                     continue;
                 }
@@ -135,6 +185,7 @@ export class ProtectGame extends BaseGame {
     }
 
     render() {
+        const offset = this.applyShake();
         const ctx = this.ctx;
 
         // 绘制中心光源
@@ -196,6 +247,31 @@ export class ProtectGame extends BaseGame {
             this.drawGlowCircle(px, py, 3, this.primaryColor, 10);
         }
 
+        // 弹反冲击波特效
+        if (this.parryEffectTimer > 0) {
+            ctx.save();
+            const alpha = this.parryEffectTimer / 0.3;
+            ctx.globalAlpha = alpha;
+            ctx.fillStyle = this.primaryColor;
+            
+            // 绘制扇形震荡波
+            ctx.beginPath();
+            ctx.moveTo(this.center.x, this.center.y);
+            ctx.arc(
+                this.center.x, this.center.y,
+                this.width * 1.5, // 足够覆盖屏幕
+                this.parryAngle - this.shield.arcSpan,
+                this.parryAngle + this.shield.arcSpan
+            );
+            ctx.closePath();
+            ctx.fill();
+            
+            ctx.globalCompositeOperation = 'overlay';
+            ctx.fillStyle = '#FFF';
+            ctx.fill();
+            ctx.restore();
+        }
+
         // 绘制投射物
         for (const p of this.projectiles) {
             ctx.save();
@@ -226,5 +302,7 @@ export class ProtectGame extends BaseGame {
         ctx.shadowColor = healthRatio > 0.3 ? this.primaryColor : '#FF4757';
         ctx.fillRect(barX, barY, barWidth * healthRatio, barHeight);
         ctx.restore();
+
+        this.restoreShake(offset);
     }
 }

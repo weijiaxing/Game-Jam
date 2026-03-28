@@ -32,12 +32,20 @@ export class BalanceGame extends BaseGame {
         this.balanceTime = 0; // 保持平衡的累计时间
         this.perfectTime = 0; // 接近完美平衡时间
 
+        // ==== Juice: Resonance ====
+        this.resonanceTimer = 0;
+        this.resonanceEffectTimer = 0;
+
         this.elapsedTime = 0;
         this.gravity = 0.12 * Math.max(0.1, this.physics.gravity);
         this.friction = Math.min(0.999, 0.985 * this.physics.friction);
     }
 
     updateGame(dt) {
+        if (this.resonanceEffectTimer > 0) {
+            this.resonanceEffectTimer -= dt;
+        }
+
         this.elapsedTime += dt;
         this.orb.pulsePhase += dt * 3;
 
@@ -93,14 +101,29 @@ export class BalanceGame extends BaseGame {
                 this.balanceTime += dt;
                 this.score += dt * 5;
 
-                // 完美平衡额外加分
-                if (Math.abs(relativeX) < 20 && Math.abs(this.orb.vx) < 0.5) {
+                // 完美平衡附加
+                if (Math.abs(relativeX) < 15 && Math.abs(this.orb.vx) < 0.5) {
                     this.perfectTime += dt;
                     this.score += dt * 10;
+                    this.resonanceTimer += dt;
+
+                    // ==== Juice: Resonance Trigger ====
+                    if (this.resonanceTimer >= 3.0) {
+                        this.resonanceEffectTimer = 1.0; // 引波纹特效
+                        this.forces = []; // 清屏：消除所有外力
+                        this.score += 100;
+                        this.audio.playReveal();
+                        this.shakeScreen(0.5, 5);
+                        this.resonanceTimer = 0;
+                        this.particles.emitExplode(this.orb.x, this.orb.y, 30, { color: '#FFF', force: 4 });
+                    }
+                } else {
+                    this.resonanceTimer = 0;
                 }
             }
         } else {
             // 掉落状态
+            this.resonanceTimer = 0;
             this.orb.vy += this.gravity * 2;
             this.orb.y += this.orb.vy;
             this.orb.x += this.orb.vx * 0.5;
@@ -128,7 +151,26 @@ export class BalanceGame extends BaseGame {
     }
 
     render() {
+        const offset = this.applyShake();
         const ctx = this.ctx;
+
+        // ===== 禅定共鸣全屏波纹特效 =====
+        if (this.resonanceEffectTimer > 0) {
+            ctx.save();
+            const progress = 1 - this.resonanceEffectTimer; // 0 -> 1
+            const alpha = this.resonanceEffectTimer; // 1 -> 0
+            
+            ctx.globalAlpha = alpha;
+            ctx.strokeStyle = this.primaryColor;
+            ctx.lineWidth = 10 * alpha;
+            ctx.beginPath();
+            ctx.arc(this.platform.x, this.platform.y, progress * this.width, 0, Math.PI * 2);
+            ctx.stroke();
+
+            ctx.fillStyle = this.hexToRgba(this.primaryColor, 0.2 * alpha);
+            ctx.fill();
+            ctx.restore();
+        }
 
         // 绘制风力指示
         for (const f of this.forces) {
@@ -220,6 +262,19 @@ export class BalanceGame extends BaseGame {
         ctx.fill();
         ctx.restore();
 
+        // 禅定进度条光环
+        if (this.resonanceTimer > 0) {
+            const ratio = this.resonanceTimer / 3.0;
+            ctx.save();
+            ctx.strokeStyle = '#FFF';
+            ctx.lineWidth = 2;
+            ctx.globalAlpha = 0.5 + 0.5 * ratio; // 越来越亮
+            ctx.beginPath();
+            ctx.arc(this.orb.x, this.orb.y, this.orb.radius + 15, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * ratio);
+            ctx.stroke();
+            ctx.restore();
+        }
+
         // 平衡状态文字
         if (isBalanced && this.perfectTime > 1) {
             ctx.save();
@@ -239,5 +294,7 @@ export class BalanceGame extends BaseGame {
         ctx.textAlign = 'center';
         ctx.fillText(`平衡 ${this.balanceTime.toFixed(1)}s`, this.width / 2, this.height * 0.1);
         ctx.restore();
+
+        this.restoreShake(offset);
     }
 }
