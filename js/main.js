@@ -82,6 +82,9 @@ class GameApp {
         // 绑定事件
         this.bindEvents();
 
+        // 初始化首屏状态（激活 pointer-events）
+        this.switchState(State.INTRO);
+
         // 开始游戏循环
         this.lastTime = performance.now();
         this.loop();

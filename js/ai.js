@@ -48,6 +48,15 @@ const DEFAULT_CONFIG = {
     ending_text: '每一个念头都值得被看见。你的，也不例外。',
     difficulty: 3,
     speed: 1.0,
+    physics: {
+        gravity: 1.0,
+        friction: 1.0,
+        player_size_mod: 1.0
+    },
+    rules: {
+        threat_behavior: 'random',
+        spawn_rate: 1.0
+    }
 };
 
 /**
@@ -98,14 +107,22 @@ export async function analyzeThought(thought) {
   "opening_text": "一句诗意的开场白（15-25字，是对这个念头的回应）",
   "ending_text": "一段哲学反思（20-40字，深刻而温暖）",
   "difficulty": 1到5的整数,
-  "speed": 0.5到2.0的浮点数
+  "speed": 0.5到2.0的浮点数,
+  "physics": {
+    "gravity": 0.0到2.0的浮点数 (0为失重，1为正常，>1则重力极大或吸引强烈),
+    "friction": 0.8到1.0的浮点数 (越接近1惯性越大手感越滑),
+    "player_size_mod": 0.5到2.0的浮点数 (影响玩家体型)
+  },
+  "rules": {
+    "threat_behavior": "random" 或 "track" (代表随机乱步或死死追踪),
+    "spawn_rate": 0.5到2.0的浮点数 (影响敌人/元素的生成频率)
+  }
 }
 
 要求：
 1. 开场白和反思必须有诗意和深度，像一位哲学家对你轻轻耳语
-2. 配色必须协调美观，背景色必须足够暗（亮度<15%）
-3. 根据念头的情感强度设置合理的难度和速度
-4. 只返回JSON，不要任何其他内容`
+2. 根据念头的情绪特点，精细化调整物理参数（例如愤怒可以导致高重力+追踪，平静可以是低重力+随机生成）
+3. 严格返回完整的JSON，所有字段不可缺失，不要加markdown格式，纯文本JSON！`
                     },
                     {
                         role: 'user',
@@ -136,7 +153,7 @@ export async function analyzeThought(thought) {
         // 校验必需字段
         const required = ['template', 'color_primary', 'color_secondary', 'color_background',
                          'entity_name', 'threat_name', 'opening_text', 'ending_text',
-                         'difficulty', 'speed'];
+                         'difficulty', 'speed', 'physics', 'rules'];
         for (const key of required) {
             if (!(key in config)) {
                 throw new Error(`缺少字段: ${key}`);
@@ -165,15 +182,24 @@ export async function analyzeThought(thought) {
  * 离线兜底：简单关键词匹配
  */
 function getOfflineFallback(thought) {
+    // 兜底补齐函数，确保 physics 和 rules 存在
+    const fillDefaults = (conf) => {
+        return {
+            ...conf,
+            physics: { ...DEFAULT_CONFIG.physics, ...(conf.physics || {}) },
+            rules: { ...DEFAULT_CONFIG.rules, ...(conf.rules || {}) }
+        };
+    };
+
     // 先精确匹配
     if (FALLBACK_MAP[thought]) {
-        return { ...FALLBACK_MAP[thought] };
+        return fillDefaults({ ...FALLBACK_MAP[thought] });
     }
 
     // 再模糊匹配（关键词包含）
     for (const [keyword, config] of Object.entries(FALLBACK_MAP)) {
         if (thought.includes(keyword) || keyword.includes(thought)) {
-            return { ...config };
+            return fillDefaults({ ...config });
         }
     }
 

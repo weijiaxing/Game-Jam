@@ -20,7 +20,7 @@ export class BalanceGame extends BaseGame {
             y: this.platform.y - 20,
             vx: 0,
             vy: 0,
-            radius: 12,
+            radius: 12 * Math.max(0.5, this.physics.player_size_mod),
             onPlatform: true,
             pulsePhase: 0,
         };
@@ -33,8 +33,8 @@ export class BalanceGame extends BaseGame {
         this.perfectTime = 0; // 接近完美平衡时间
 
         this.elapsedTime = 0;
-        this.gravity = 0.12;
-        this.friction = 0.985;
+        this.gravity = 0.12 * Math.max(0.1, this.physics.gravity);
+        this.friction = Math.min(0.999, 0.985 * this.physics.friction);
     }
 
     updateGame(dt) {
@@ -118,7 +118,7 @@ export class BalanceGame extends BaseGame {
     }
 
     addRandomForce() {
-        const strength = (0.02 + this.difficulty * 0.01) * this.speed;
+        const strength = (0.02 + this.difficulty * 0.01) * this.speed * Math.max(0.1, this.rules.spawn_rate);
         const direction = Math.random() < 0.5 ? -1 : 1;
         this.forces.push({
             fx: direction * strength * (0.5 + Math.random()),

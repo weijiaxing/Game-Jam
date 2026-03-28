@@ -10,7 +10,7 @@ export class DestroyGame extends BaseGame {
         this.player = {
             x: this.width / 2,
             y: this.height * 0.8,
-            radius: 15,
+            radius: 15 * Math.max(0.5, this.physics.player_size_mod),
             charging: false,
             charge: 0,
             maxCharge: 100,
@@ -92,7 +92,8 @@ export class DestroyGame extends BaseGame {
     updateGame(dt) {
         // 玩家水平跟踪鼠标
         if (!this.player.dashing) {
-            this.player.x += (this.mouseX - this.player.x) * 0.1;
+            const lerpFactor = Math.max(0.01, 0.1 * Math.pow(this.physics.friction, 2));
+            this.player.x += (this.mouseX - this.player.x) * lerpFactor;
         }
 
         // 蓄力
@@ -138,8 +139,8 @@ export class DestroyGame extends BaseGame {
                 }
             }
 
-            // 冲刺减速
-            this.player.dashVY *= 0.98;
+            // 冲刺减速 (受friction影响，越滑的减速越慢，越容易窜出去)
+            this.player.dashVY *= (0.98 * this.physics.friction);
             if (Math.abs(this.player.dashVY) < 0.5) {
                 this.player.dashing = false;
                 this.player.dashVY = 0;
@@ -150,7 +151,7 @@ export class DestroyGame extends BaseGame {
         }
 
         // 让玩家和墙壁缓慢向下滚动（给予持续的紧迫感）
-        this.scrollSpeed = 0.5 * this.speed;
+        this.scrollSpeed = 0.5 * this.speed * Math.max(0.2, this.physics.gravity);
         this.player.y += this.scrollSpeed;
         for (const wall of this.walls) {
             wall.y += this.scrollSpeed;

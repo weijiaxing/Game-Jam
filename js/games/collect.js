@@ -10,13 +10,13 @@ export class CollectGame extends BaseGame {
         this.player = {
             x: this.width / 2,
             y: this.height / 2,
-            radius: 10,
+            radius: 10 * Math.max(0.5, this.physics.player_size_mod),
             trail: [],
         };
 
         this.fragments = [];
         this.spawnTimer = 0;
-        this.spawnInterval = 0.8 / this.speed;
+        this.spawnInterval = (0.8 / this.speed) / Math.max(0.1, this.rules.spawn_rate);
         this.collected = 0;
         this.missed = 0;
         this.totalSpawned = 0;
@@ -29,7 +29,7 @@ export class CollectGame extends BaseGame {
         // 玩家追踪鼠标
         const dx = this.mouseX - this.player.x;
         const dy = this.mouseY - this.player.y;
-        const moveSpeed = 0.08;
+        const moveSpeed = 0.08 * Math.max(0.1, this.physics.friction);
         this.player.x += dx * moveSpeed;
         this.player.y += dy * moveSpeed;
 
@@ -103,7 +103,7 @@ export class CollectGame extends BaseGame {
             freqY: 0.3 + Math.random() * 1,
             driftX: 0.3 + Math.random() * 0.5,
             driftY: 0.2 + Math.random() * 0.3,
-            floatSpeed: 0.1 + Math.random() * 0.3,
+            floatSpeed: (0.1 + Math.random() * 0.3) * Math.max(0.1, this.physics.gravity),
             decayRate: 0.8 + this.difficulty * 0.15,
             pulsePhase: Math.random() * Math.PI * 2,
         });

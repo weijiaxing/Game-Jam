@@ -10,7 +10,7 @@ export class ProtectGame extends BaseGame {
         this.center = {
             x: this.width / 2,
             y: this.height / 2,
-            radius: 20,
+            radius: 20 * Math.max(0.5, this.physics.player_size_mod),
             health: 100,
             pulsePhase: 0,
         };
@@ -24,7 +24,7 @@ export class ProtectGame extends BaseGame {
 
         this.projectiles = [];
         this.spawnTimer = 0;
-        this.spawnInterval = 1.2 / this.speed;
+        this.spawnInterval = (1.2 / this.speed) / Math.max(0.1, this.rules.spawn_rate);
         this.blockedCount = 0;
         this.elapsedTime = 0;
     }
@@ -106,7 +106,7 @@ export class ProtectGame extends BaseGame {
         const x = this.center.x + Math.cos(angle) * dist;
         const y = this.center.y + Math.sin(angle) * dist;
         const toCenter = Math.atan2(this.center.y - y, this.center.x - x);
-        const baseSpeed = (2 + this.difficulty * 0.4) * this.speed;
+        const baseSpeed = (2 + this.difficulty * 0.4) * this.speed * Math.max(0.2, this.physics.gravity);
         const speed = baseSpeed + Math.random() * 1.5;
 
         // 添加微小随机偏移让弹道更自然

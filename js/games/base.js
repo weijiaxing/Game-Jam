@@ -29,6 +29,18 @@ export class BaseGame {
 
         this.difficulty = config.difficulty || 3;
         this.speed = config.speed || 1.0;
+
+        // 深度物理和规则参数 (Phase 2)
+        this.physics = Object.assign({
+            gravity: 1.0,
+            friction: 1.0,
+            player_size_mod: 1.0
+        }, config.physics || {});
+
+        this.rules = Object.assign({
+            threat_behavior: 'random',
+            spawn_rate: 1.0
+        }, config.rules || {});
     }
 
     start() {

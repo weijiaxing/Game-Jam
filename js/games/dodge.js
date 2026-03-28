@@ -10,13 +10,14 @@ export class DodgeGame extends BaseGame {
         this.player = {
             x: this.width / 2,
             y: this.height * 0.85,
-            radius: 12,
+            radius: 12 * Math.max(0.5, this.physics.player_size_mod),
             trail: [],
         };
 
         this.threats = [];
+        this.threats = [];
         this.spawnTimer = 0;
-        this.spawnInterval = 1.5 / this.speed;
+        this.spawnInterval = (1.5 / this.speed) / Math.max(0.1, this.rules.spawn_rate);
         this.nearMissBonus = 0;
         this.combo = 0;
         this.maxCombo = 0;
@@ -29,8 +30,10 @@ export class DodgeGame extends BaseGame {
         this.elapsedTime += dt;
 
         // 玩家跟踪鼠标
+        // 玩家跟踪鼠标 (friction 影响滑行手感，值越小越冰面滑行)
         const targetX = this.mouseX;
-        this.player.x += (targetX - this.player.x) * 0.15;
+        const lerpFactor = Math.max(0.01, 0.25 * this.physics.friction);
+        this.player.x += (targetX - this.player.x) * lerpFactor;
         this.player.x = Math.max(this.player.radius, Math.min(this.width - this.player.radius, this.player.x));
 
         // 保存轨迹
@@ -50,6 +53,12 @@ export class DodgeGame extends BaseGame {
         for (let i = this.threats.length - 1; i >= 0; i--) {
             const t = this.threats[i];
             t.y += t.speed;
+            
+            // 如果是追踪行为，x 坐标会试图逼近玩家
+            if (t.isTracking) {
+                t.x += (this.player.x - t.x) * 0.02 * this.physics.gravity;
+            }
+
             t.rotation += t.rotSpeed;
 
             // 接近检测（near miss）
@@ -87,7 +96,8 @@ export class DodgeGame extends BaseGame {
 
     spawnThreat() {
         const progressFactor = 1 + this.elapsedTime * 0.02;
-        const baseSpeed = 2.5 * this.speed * progressFactor;
+        // 重力影响基础下落速度
+        const baseSpeed = 2.5 * this.speed * progressFactor * Math.max(0.2, this.physics.gravity);
         const count = Math.random() < 0.3 * (this.difficulty / 5) ? 2 : 1;
 
         for (let i = 0; i < count; i++) {
@@ -100,6 +110,7 @@ export class DodgeGame extends BaseGame {
                 rotSpeed: (Math.random() - 0.5) * 0.1,
                 nearMiss: false,
                 nearMissTriggered: false,
+                isTracking: this.rules.threat_behavior === 'track' && Math.random() > 0.3 // 追踪模式下70%的方块会追踪
             });
         }
     }
